@@ -1,5 +1,6 @@
 package app.werkbank.app.certificates
 
+import app.werkbank.app.domains.REMOTE_LABEL
 import app.werkbank.app.queue.certificate.CertificateQueue
 import app.werkbank.database.User
 import kotlin.time.Clock
@@ -29,8 +30,6 @@ class UserCertificateGenerator(
     )
 
     companion object {
-        private const val REMOTE_LABEL = "remote"
-
         /**
          * Usernames that would collide with a label used in [domainsFor]: a user named "remote" owns
          * `<project>.remote.<suffix>`, which is also the remote domain of the user named `<project>`.

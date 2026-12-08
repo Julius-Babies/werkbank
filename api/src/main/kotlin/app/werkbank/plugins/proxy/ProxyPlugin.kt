@@ -1,5 +1,6 @@
 package app.werkbank.plugins.proxy
 
+import app.werkbank.app.domains.stripRemoteLabel
 import app.werkbank.app.queue.request.PersistJob
 import app.werkbank.app.queue.request.RequestPersistenceQueue
 import app.werkbank.app.tunnel.*
@@ -58,8 +59,9 @@ val SubdomainHandler = createApplicationPlugin(name = "SubdomainHandler") {
     val regex = Regex("(.+\\.){2}${suffix.replace(".", "\\.")}")
 
     onCall { call ->
-        val host = call.request.host()
-        if (host == appConfig.appDomain) return@onCall
+        if (call.request.host() == appConfig.appDomain) return@onCall
+        // Remote hosts resolve exactly like their regular counterpart.
+        val host = stripRemoteLabel(call.request.host(), suffix)
         if (regex.matches(host)) {
             val domain = host.removeSuffix(".$suffix")
             call.attributes[subdomain] = domain
