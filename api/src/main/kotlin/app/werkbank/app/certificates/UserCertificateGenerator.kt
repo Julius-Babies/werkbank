@@ -1,6 +1,6 @@
 package app.werkbank.app.certificates
 
-import app.werkbank.app.domains.REMOTE_LABEL
+import app.werkbank.shared.domains.REMOTE_LABEL
 import app.werkbank.app.queue.certificate.CertificateQueue
 import app.werkbank.database.User
 import kotlin.time.Clock

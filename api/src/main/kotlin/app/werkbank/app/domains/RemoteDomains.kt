@@ -1,7 +1,6 @@
 package app.werkbank.app.domains
 
-/** Label that marks the remote variant of a user domain: `<destination>.<user>.remote.<suffix>`. */
-const val REMOTE_LABEL = "remote"
+import app.werkbank.shared.domains.REMOTE_LABEL
 
 /**
  * Maps a remote host to its regular counterpart (`x.alice.remote.<suffix>` → `x.alice.<suffix>`), so
