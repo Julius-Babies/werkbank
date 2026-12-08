@@ -45,24 +45,28 @@ class ReverseProxyConfigurationResolver : KoinComponent {
     }
 
     /**
-     * One lowest-priority route per cloud domain of a local project, forwarding to the cloud proxy
-     * through the remote variant of the domain. While the project is up its local route wins; once
-     * it is down (or another device tunnels it) the request still reaches the project via the cloud.
+     * One lowest-priority route per cloud domain of a local project (its base domain and one per
+     * service), forwarding to the cloud proxy through the remote variant of the domain. While the
+     * project is up its local route wins; once it is down (or another device tunnels it) the request
+     * still reaches the project via the cloud.
      */
     private fun resolveRemoteFallbackGroups(): List<Group> {
         val username = mainConfig.getConfig().auth?.username ?: return emptyList()
         return projectRepository.getAllProjects()
             .map { it.getConfig() }
-            .filterNot { it.disallowCloud }
+            .filterNot { it.disallowCloud || it.http.isEmpty() }
             .flatMap { project ->
                 val projectId = project.project.id.lowercase()
-                project.http.map { it.targetService.lowercase() }.distinct().map { serviceName ->
+                val serviceNames = project.http.map { it.targetService.lowercase() }.distinct()
+                val destinations = listOf("$projectId-remote" to projectId) +
+                    serviceNames.map { serviceName -> "$projectId-$serviceName-remote" to "$serviceName-$projectId" }
+                destinations.map { (name, destination) ->
                     Group(
-                        name = "$projectId-$serviceName-remote",
-                        target = Target.Remote("https://${cloudDomain(serviceName, projectId, username, remote = true)}"),
+                        name = name,
+                        target = Target.Remote("https://${cloudDomain(destination, username, remote = true)}"),
                         routes = listOf(
                             Route(
-                                hosts = listOf(HostMatch.Exact(cloudDomain(serviceName, projectId, username, remote = false))),
+                                hosts = listOf(HostMatch.Exact(cloudDomain(destination, username, remote = false))),
                                 priority = REMOTE_FALLBACK_PRIORITY,
                             )
                         ),
@@ -72,9 +76,10 @@ class ReverseProxyConfigurationResolver : KoinComponent {
             }
     }
 
-    private fun cloudDomain(serviceName: String, projectId: String, username: String, remote: Boolean): String =
+    /** `<destination>.<user>[.remote].<cloud>`, where the destination is `<project>` or `<service>-<project>`. */
+    private fun cloudDomain(destination: String, username: String, remote: Boolean): String =
         buildString {
-            append("${serviceName.lowercase()}-${projectId.lowercase()}.${username.lowercase()}.")
+            append("${destination.lowercase()}.${username.lowercase()}.")
             if (remote) append("$REMOTE_LABEL.")
             append(mainConfig.getConfig().werkbankCloudDomain)
         }
@@ -127,8 +132,14 @@ class ReverseProxyConfigurationResolver : KoinComponent {
                         .map { it.toHostMatch() }
                     // Only while the project is up; otherwise the remote fallback serves the domain.
                     val cloudDomains = mainConfig.getConfig().auth?.username?.let { username ->
-                        if (project.disallowCloud || !runningProjects.isRunning(project.project.id)) emptyList()
-                        else listOf(HostMatch.Exact(cloudDomain(targetServiceName, project.project.id, username, remote = false)))
+                        if (project.disallowCloud || !runningProjects.isRunning(project.project.id)) return@let emptyList()
+                        val projectId = project.project.id.lowercase()
+                        val serviceDomain = cloudDomain("${targetServiceName.lowercase()}-$projectId", username, remote = false)
+                        // Like the werkbank domains: an entry without explicit domains, or with a blank one,
+                        // is served on the project's base domain.
+                        val onBaseDomain = httpEntry.domains?.let { it.isEmpty() || it.any(String::isBlank) } ?: false
+                        val baseDomain = cloudDomain(projectId, username, remote = false).takeIf { onBaseDomain }
+                        listOfNotNull(serviceDomain, baseDomain).map { HostMatch.Exact(it) }
                     } ?: emptyList()
                     httpEntry.description?.let { descriptions.add(it) }
 
