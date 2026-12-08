@@ -16,7 +16,7 @@ class UserCertificateGenerator(
 
     fun domainsFor(username: String): List<String> {
         val user = username.lowercase()
-        return listOf("*.$user.$domainSuffix", "*.$user.external-user.$domainSuffix")
+        return listOf("*.$user.$domainSuffix", "*.$user.remote.$domainSuffix")
     }
 
     /** Queues a certificate for [user]. Returns false if an identical request is already waiting. */

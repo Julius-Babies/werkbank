@@ -47,7 +47,7 @@ class DnsRecordGeneratorTest {
         assertEquals(
             setOf(
                 "*.alice.wbspace.app",
-                "*.alice.external-user.wbspace.app",
+                "*.alice.remote.wbspace.app",
                 "shop.alice.wbspace.app",
                 "api-shop.alice.wbspace.app",
             ),
