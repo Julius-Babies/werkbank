@@ -11,6 +11,7 @@ import app.werkbank.app.queue.certificate.CertificateQueue
 import app.werkbank.app.queue.request.RequestPersistenceProcessorJob
 import app.werkbank.app.queue.request.RequestPersistenceQueue
 import app.werkbank.app.certificates.ServerKeyManager
+import app.werkbank.app.certificates.UserCertificateGenerator
 import app.werkbank.app.cli.ImportCliBinaries
 import app.werkbank.app.dns.CloudflareDnsManagerImpl
 import app.werkbank.app.dns.DnsManager
@@ -136,6 +137,7 @@ fun Application.configureKoin(
                 }
             }
             single { CertificateQueue() }
+            single { UserCertificateGenerator() }
             single { RequestPersistenceQueue() }
 
             // Background jobs must be bound to BackgroundJob so startBackgroundJobs() picks them up.

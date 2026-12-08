@@ -1,8 +1,7 @@
 package app.werkbank.app.jobs.certificate_renew
 
 import app.werkbank.app.jobs.PeriodicJob
-import app.werkbank.app.queue.certificate.CertificateQueue
-import app.werkbank.config.AppConfig
+import app.werkbank.app.certificates.UserCertificateGenerator
 import app.werkbank.database.Certificates
 import app.werkbank.database.DatabaseManager
 import app.werkbank.database.User
@@ -28,8 +27,7 @@ class CertificateRenewJob : PeriodicJob(
 ), KoinComponent {
 
     private val db by inject<DatabaseManager>()
-    private val queue by inject<CertificateQueue>()
-    private val appConfig by inject<AppConfig>()
+    private val userCertificateGenerator by inject<UserCertificateGenerator>()
     private val logger = LoggerFactory.getLogger(CertificateRenewJob::class.java)
 
     override suspend fun execute(span: Span) {
@@ -50,15 +48,7 @@ class CertificateRenewJob : PeriodicJob(
         if (users.isEmpty()) return
         logger.info("Renewing certificates for {} user(s)", users.size)
 
-        users.forEach { user ->
-            queue.submit(
-                CertificateQueue.Request(
-                    domains = listOf("*.${user.username.lowercase()}.${appConfig.domainSuffix}"),
-                    createdAt = Clock.System.now(),
-                    targetUser = user,
-                )
-            )
-        }
+        users.forEach { userCertificateGenerator.request(it) }
     }
 
     companion object {

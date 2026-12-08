@@ -1,6 +1,6 @@
 package app.werkbank.plugins.auth
 
-import app.werkbank.app.queue.certificate.CertificateQueue
+import app.werkbank.app.certificates.UserCertificateGenerator
 import app.werkbank.app.dns.DnsManager
 import app.werkbank.app.login.redirectAttribute
 import app.werkbank.config.AppConfig
@@ -58,7 +58,7 @@ fun Application.installAuthentikt() {
     val appConfig by inject<AppConfig>()
     val db by inject<DatabaseManager>()
     val dnsManager by inject<DnsManager>()
-    val certificateQueue by inject<CertificateQueue>()
+    val userCertificateGenerator by inject<UserCertificateGenerator>()
 
     val authentikt = installAuthentikt {
         baseUrl = "https://${appConfig.appDomain}"
@@ -99,11 +99,7 @@ fun Application.installAuthentikt() {
                 }
 
                 if (db.query { user.certificates.empty() }) {
-                    certificateQueue.submit(CertificateQueue.Request(
-                        domains = listOf("*.$userDomain"),
-                        createdAt = Clock.System.now(),
-                        targetUser = user,
-                    ))
+                    userCertificateGenerator.request(user)
                 }
 
                 return@onUserInfo UserInfo.Result.Success(user.toAuthentiktUser())
