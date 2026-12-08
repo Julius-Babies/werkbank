@@ -1,7 +1,9 @@
 package app.werkbank.app.dns
 
+import app.werkbank.app.certificates.UserCertificateGenerator
 import app.werkbank.app.dns.DnsRecordGenerator.ProjectRef
 import app.werkbank.app.dns.DnsRecordGenerator.ServiceRef
+import app.werkbank.app.queue.certificate.CertificateQueue
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,7 +21,15 @@ class DnsRecordGeneratorTest {
     }
 
     private val dnsManager = RecordingDnsManager()
-    private val generator = DnsRecordGenerator("wbspace.app", dnsManager)
+    private val certificateGenerator = UserCertificateGenerator("wbspace.app", CertificateQueue())
+    private val generator = DnsRecordGenerator("wbspace.app", dnsManager, certificateGenerator)
+
+    @Test
+    fun `creates a record for every certificate domain`() = runTest {
+        generator.createUserRecords("Alice")
+
+        assertEquals(certificateGenerator.domainsFor("Alice"), dnsManager.created)
+    }
 
     @Test
     fun `sync requires exactly what creation creates`() = runTest {

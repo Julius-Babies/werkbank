@@ -128,7 +128,7 @@ fun Application.configureKoin(
                 if (config.cloudflare != null && config.domainSuffix.endsWith(config.cloudflare.domain)) CloudflareDnsManagerImpl()
                 else LocalHostsDnsManagerImpl(get())
             }
-            single { DnsRecordGenerator(get<AppConfig>().domainSuffix, get()) }
+            single { DnsRecordGenerator(get<AppConfig>().domainSuffix, get(), get()) }
             single<CertificateManager> {
                 runBlocking {
                     val config: AppConfig = get()
@@ -139,7 +139,7 @@ fun Application.configureKoin(
                 }
             }
             single { CertificateQueue() }
-            single { UserCertificateGenerator() }
+            single { UserCertificateGenerator(get<AppConfig>().domainSuffix, get()) }
             single { RequestPersistenceQueue() }
 
             // Background jobs must be bound to BackgroundJob so startBackgroundJobs() picks them up.

@@ -1,19 +1,22 @@
 package app.werkbank.app.dns
 
+import app.werkbank.app.certificates.UserCertificateGenerator
+
 /**
  * Single source of truth for the A records of users, projects and services. Sign-up, project setup,
  * deletion and [app.werkbank.app.jobs.dns_sync.DnsSyncJob] all go through here, so the records
  * created on the spot and the ones the sync job enforces cannot drift apart.
+ *
+ * User records are exactly the domains on the user's certificate, so adding a domain to
+ * [UserCertificateGenerator] creates its record as well.
  */
 class DnsRecordGenerator(
     private val domainSuffix: String,
     private val dnsManager: DnsManager,
+    private val userCertificateGenerator: UserCertificateGenerator,
 ) {
 
-    fun userDomains(username: String): List<String> {
-        val user = username.lowercase()
-        return listOf("*.$user.$domainSuffix", "*.$user.external-user.$domainSuffix")
-    }
+    fun userDomains(username: String): List<String> = userCertificateGenerator.domainsFor(username)
 
     fun projectDomain(username: String, projectKey: String): String =
         "${projectKey.lowercase()}.${username.lowercase()}.$domainSuffix"

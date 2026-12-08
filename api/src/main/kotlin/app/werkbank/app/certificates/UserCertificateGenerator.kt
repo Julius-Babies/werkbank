@@ -1,23 +1,23 @@
 package app.werkbank.app.certificates
 
 import app.werkbank.app.queue.certificate.CertificateQueue
-import app.werkbank.config.AppConfig
 import app.werkbank.database.User
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
 import kotlin.time.Clock
 
 /**
  * Single source of truth for the domains on a user's certificate. Issuance on sign-up and renewal
  * both go through here, so the certificate content cannot drift between the two paths.
+ * [app.werkbank.app.dns.DnsRecordGenerator] creates an A record for every domain listed here.
  */
-class UserCertificateGenerator : KoinComponent {
+class UserCertificateGenerator(
+    private val domainSuffix: String,
+    private val queue: CertificateQueue,
+) {
 
-    private val appConfig by inject<AppConfig>()
-    private val queue by inject<CertificateQueue>()
-
-    fun domainsFor(username: String): List<String> =
-        listOf("*.${username.lowercase()}.${appConfig.domainSuffix}")
+    fun domainsFor(username: String): List<String> {
+        val user = username.lowercase()
+        return listOf("*.$user.$domainSuffix", "*.$user.external-user.$domainSuffix")
+    }
 
     /** Queues a certificate for [user]. Returns false if an identical request is already waiting. */
     fun request(user: User): Boolean = queue.submit(
