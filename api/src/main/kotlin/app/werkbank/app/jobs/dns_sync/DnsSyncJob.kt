@@ -1,8 +1,10 @@
 package app.werkbank.app.jobs.dns_sync
 
 import app.werkbank.app.dns.DnsManager
+import app.werkbank.app.dns.DnsRecordGenerator
+import app.werkbank.app.dns.DnsRecordGenerator.ProjectRef
+import app.werkbank.app.dns.DnsRecordGenerator.ServiceRef
 import app.werkbank.app.jobs.PeriodicJob
-import app.werkbank.config.AppConfig
 import app.werkbank.database.DatabaseManager
 import app.werkbank.database.Projects
 import app.werkbank.database.Services
@@ -15,8 +17,8 @@ import org.slf4j.LoggerFactory
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * Reconciles the DNS records with the database: every user, project and service gets the A record
- * it would have received on creation. Repairs records lost to a failed request, a changed target IP
+ * Reconciles the DNS records with the database: every user, project and service gets the A records
+ * [DnsRecordGenerator] derives for it. Repairs records lost to a failed request, a changed target IP
  * or manual edits in the DNS provider.
  */
 class DnsSyncJob : PeriodicJob(
@@ -26,7 +28,7 @@ class DnsSyncJob : PeriodicJob(
 
     private val db by inject<DatabaseManager>()
     private val dnsManager by inject<DnsManager>()
-    private val appConfig by inject<AppConfig>()
+    private val dnsRecordGenerator by inject<DnsRecordGenerator>()
     private val logger = LoggerFactory.getLogger(DnsSyncJob::class.java)
 
     override suspend fun execute(span: Span) {
@@ -51,25 +53,6 @@ class DnsSyncJob : PeriodicJob(
             .select(Services.serviceKey, Projects.projectKey, Users.username)
             .map { ServiceRef(it[Users.username], it[Projects.projectKey], it[Services.serviceKey]) }
 
-        requiredDomains(appConfig.domainSuffix, users, projects, services)
-    }
-
-    data class ProjectRef(val username: String, val projectKey: String)
-    data class ServiceRef(val username: String, val projectKey: String, val serviceKey: String)
-
-    companion object {
-        /** Mirrors the records created on sign-up, project setup and service creation. */
-        fun requiredDomains(
-            domainSuffix: String,
-            usernames: List<String>,
-            projects: List<ProjectRef>,
-            services: List<ServiceRef>,
-        ): Set<String> = buildSet {
-            usernames.forEach { add("*.${it.lowercase()}.$domainSuffix") }
-            projects.forEach { add("${it.projectKey.lowercase()}.${it.username.lowercase()}.$domainSuffix") }
-            services.forEach {
-                add("${it.serviceKey}-${it.projectKey.lowercase()}.${it.username.lowercase()}.$domainSuffix")
-            }
-        }
+        dnsRecordGenerator.requiredDomains(users, projects, services)
     }
 }
