@@ -16,7 +16,7 @@ class UserCertificateGenerator(
 
     fun domainsFor(username: String): List<String> {
         val user = username.lowercase()
-        return listOf("*.$user.$domainSuffix", "*.$user.remote.$domainSuffix")
+        return listOf("*.$user.$domainSuffix", "*.$user.$REMOTE_LABEL.$domainSuffix")
     }
 
     /** Queues a certificate for [user]. Returns false if an identical request is already waiting. */
@@ -27,4 +27,16 @@ class UserCertificateGenerator(
             targetUser = user,
         )
     )
+
+    companion object {
+        private const val REMOTE_LABEL = "remote"
+
+        /**
+         * Usernames that would collide with a label used in [domainsFor]: a user named "remote" owns
+         * `<project>.remote.<suffix>`, which is also the remote domain of the user named `<project>`.
+         */
+        val RESERVED_USERNAMES = setOf(REMOTE_LABEL)
+
+        fun isReservedUsername(username: String): Boolean = username.lowercase() in RESERVED_USERNAMES
+    }
 }

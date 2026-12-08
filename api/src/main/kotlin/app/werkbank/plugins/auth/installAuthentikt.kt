@@ -75,6 +75,9 @@ fun Application.installAuthentikt() {
             onUserInfo { response, accessToken ->
                 val fields = response.body<Map<String, String?>>()
                 val username = fields["login"]!!
+                if (UserCertificateGenerator.isReservedUsername(username)) {
+                    return@onUserInfo UserInfo.Result.Failure("Username '$username' is reserved")
+                }
 
                 val user = run {
                     val existingUser = db.query { User.find { Users.username eq username }.firstOrNull() }
