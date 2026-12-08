@@ -1,13 +1,11 @@
 package app.werkbank.app.projects.create
 
-import app.werkbank.app.dns.DnsManager
+import app.werkbank.app.dns.DnsRecordGenerator
 import app.werkbank.app.tools.icon_generator.IconGenerator
-import app.werkbank.config.AppConfig
 import app.werkbank.database.DatabaseManager
 import app.werkbank.database.Project
 import app.werkbank.database.Projects
 import app.werkbank.database.Service
-import app.werkbank.database.ServiceHelper
 import app.werkbank.database.Services
 import app.werkbank.plugins.auth.AUTH_USER_JWT
 import app.werkbank.plugins.auth.UserPrincipal
@@ -28,12 +26,12 @@ import org.koin.ktor.ext.inject
 fun Route.createProject() {
 
     val db by inject<DatabaseManager>()
-    val dnsManager by inject<DnsManager>()
-    val appConfig by inject<AppConfig>()
+    val dnsRecordGenerator by inject<DnsRecordGenerator>()
 
     authenticate(AUTH_USER_JWT) {
         post {
             val principal = call.principal<UserPrincipal>()!!
+            val username = principal.user.username
             val werkbankFile = call.receive<Werkbankfile>()
             if (werkbankFile.disallowCloud) return@post
             println(principal.user.username)
@@ -58,8 +56,7 @@ fun Route.createProject() {
                     }
                 }
 
-                val projectDomain = "${werkbankFile.project.id.lowercase()}.${principal.user.username.lowercase()}.${appConfig.domainSuffix}"
-                dnsManager.createRecord(projectDomain)
+                dnsRecordGenerator.createProjectRecord(username, werkbankFile.project.id)
 
             } else {
                 db.query {
@@ -73,9 +70,7 @@ fun Route.createProject() {
                 val servicesToDelete = Service.find { (Services.project eq project.id) and (Services.serviceKey notInList werkbankFile.services.map { it.name }) }
                 servicesToDelete.forEach { serviceToDelete ->
                     serviceToDelete.delete()
-
-                    val serviceHelper = ServiceHelper(serviceToDelete)
-                    dnsManager.deleteRecord(serviceHelper.getServiceDomain())
+                    dnsRecordGenerator.deleteServiceRecord(username, project.projectKey, serviceToDelete.serviceKey)
                 }
             }
 
@@ -83,12 +78,11 @@ fun Route.createProject() {
                 db.query {
                     val existingService = Service.find { (Services.project eq project.id) and (Services.serviceKey eq service.name) }.firstOrNull()
                     if (existingService == null) {
-                        val service = Service.new {
+                        Service.new {
                             this.project = project
                             this.serviceKey = service.name
                         }
-                        val serviceHelper = ServiceHelper(service)
-                        dnsManager.createRecord(serviceHelper.getServiceDomain())
+                        dnsRecordGenerator.createServiceRecord(username, project.projectKey, service.name)
                     }
                 }
             }

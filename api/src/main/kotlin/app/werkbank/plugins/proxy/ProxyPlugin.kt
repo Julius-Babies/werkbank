@@ -1,5 +1,7 @@
 package app.werkbank.plugins.proxy
 
+import app.werkbank.app.domains.stripRemoteLabel
+import app.werkbank.app.domains.stripRemoteLabelFromHeaders
 import app.werkbank.app.queue.request.PersistJob
 import app.werkbank.app.queue.request.RequestPersistenceQueue
 import app.werkbank.app.tunnel.*
@@ -58,8 +60,10 @@ val SubdomainHandler = createApplicationPlugin(name = "SubdomainHandler") {
     val regex = Regex("(.+\\.){2}${suffix.replace(".", "\\.")}")
 
     onCall { call ->
-        val host = call.request.host()
-        if (host == appConfig.appDomain) return@onCall
+        if (call.request.host() == appConfig.appDomain) return@onCall
+        // A remote host is what a device that maps the regular domain to localhost uses to reach the
+        // cloud. Everything from here on treats it as the regular domain the browser actually shows.
+        val host = stripRemoteLabel(call.request.host(), suffix)
         if (regex.matches(host)) {
             val domain = host.removeSuffix(".$suffix")
             call.attributes[subdomain] = domain
@@ -113,7 +117,7 @@ val SubdomainHandler = createApplicationPlugin(name = "SubdomainHandler") {
                     val proxyAuthSession = ProxyAuthSession(
                         path = call.request.uri,
                         project = project,
-                        host = call.request.host(),
+                        host = host,
                         headers = call.request.headers.entries().flatMap { entry -> entry.value.map { "${entry.key}=$it" } }
                     )
 
@@ -127,6 +131,8 @@ val SubdomainHandler = createApplicationPlugin(name = "SubdomainHandler") {
                 }
                 return@onCall
             }
+
+            val forwardedHeaders = stripRemoteLabelFromHeaders(call.request.headers.toMap(), suffix)
 
             val isWebSocket = call.request.httpMethod == HttpMethod.Get &&
                 call.request.headers["Upgrade"]?.lowercase() == "websocket"
@@ -151,7 +157,7 @@ val SubdomainHandler = createApplicationPlugin(name = "SubdomainHandler") {
                     projectId = project.id.value.toHexString(),
                     projectName = project.projectKey,
                     serviceName = service?.serviceKey,
-                    requestHeaders = call.request.headers.toMap(),
+                    requestHeaders = forwardedHeaders,
                     responseHeaders = null,
                     statusCode = null,
                     error = null,
@@ -308,7 +314,7 @@ val SubdomainHandler = createApplicationPlugin(name = "SubdomainHandler") {
                         projectId = project.id.value.toHexString(),
                         projectName = project.projectKey,
                         serviceName = service?.serviceKey,
-                        requestHeaders = call.request.headers.toMap(),
+                        requestHeaders = forwardedHeaders,
                         responseHeaders = null,
                         statusCode = null,
                         error = null,

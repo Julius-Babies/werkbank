@@ -1,5 +1,6 @@
 package app.werkbank.app.certificates
 
+import app.werkbank.app.domains.stripRemoteLabel
 import app.werkbank.config.AppConfig
 import app.werkbank.database.Certificate
 import app.werkbank.database.Certificates
@@ -105,7 +106,7 @@ class ServerKeyManager : X509ExtendedKeyManager(), KoinComponent {
         val suffix = ".${appConfig.domainSuffix}"
         if (!sniName.endsWith(suffix)) return null
 
-        return sniName.removeSuffix(suffix).split(".").lastOrNull()
+        return stripRemoteLabel(sniName, appConfig.domainSuffix).removeSuffix(suffix).split(".").lastOrNull()
     }
 
     private fun resolve(username: String): CertKeyPair? {

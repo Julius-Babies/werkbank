@@ -276,6 +276,8 @@ class TraefikReverseProxy : ReverseProxy, KoinComponent {
                 services = mapOf(
                     serviceKey to TraefikHttpConfig.Http.Service(
                         loadBalancer = TraefikHttpConfig.Http.Service.LoadBalancer(
+                            // A remote server is addressed by its own host (and SNI), not the local one.
+                            passHostHeader = group.target !is ReverseProxyConfiguration.Target.Remote,
                             servers = listOf(TraefikHttpConfig.Http.Service.LoadBalancer.Server(url = group.target.toUrl()))
                         )
                     )
@@ -292,6 +294,7 @@ class TraefikReverseProxy : ReverseProxy, KoinComponent {
     private fun ReverseProxyConfiguration.Target.toUrl(): String = when (this) {
         is ReverseProxyConfiguration.Target.Host -> "http://host.docker.internal:$port"
         is ReverseProxyConfiguration.Target.DockerContainer -> "http://$hostname:$port"
+        is ReverseProxyConfiguration.Target.Remote -> url
     }
 
     private fun ReverseProxyConfiguration.Route.toRule(): String {

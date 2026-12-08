@@ -1,7 +1,7 @@
 package app.werkbank.plugins.auth
 
-import app.werkbank.app.queue.certificate.CertificateQueue
-import app.werkbank.app.dns.DnsManager
+import app.werkbank.app.certificates.UserCertificateGenerator
+import app.werkbank.app.dns.DnsRecordGenerator
 import app.werkbank.app.login.redirectAttribute
 import app.werkbank.config.AppConfig
 import app.werkbank.database.DatabaseManager
@@ -57,8 +57,8 @@ data class AuthRedirect(
 fun Application.installAuthentikt() {
     val appConfig by inject<AppConfig>()
     val db by inject<DatabaseManager>()
-    val dnsManager by inject<DnsManager>()
-    val certificateQueue by inject<CertificateQueue>()
+    val dnsRecordGenerator by inject<DnsRecordGenerator>()
+    val userCertificateGenerator by inject<UserCertificateGenerator>()
 
     val authentikt = installAuthentikt {
         baseUrl = "https://${appConfig.appDomain}"
@@ -75,8 +75,9 @@ fun Application.installAuthentikt() {
             onUserInfo { response, accessToken ->
                 val fields = response.body<Map<String, String?>>()
                 val username = fields["login"]!!
-
-                val userDomain = username.lowercase() + "." + appConfig.domainSuffix
+                if (UserCertificateGenerator.isReservedUsername(username)) {
+                    return@onUserInfo UserInfo.Result.Failure("Username '$username' is reserved")
+                }
 
                 val user = run {
                     val existingUser = db.query { User.find { Users.username eq username }.firstOrNull() }
@@ -89,7 +90,7 @@ fun Application.installAuthentikt() {
                                 this.profileImageUrl = fields["avatar_url"]
                             }
                         }
-                        dnsManager.createRecord("*.$userDomain")
+                        dnsRecordGenerator.createUserRecords(username)
 
                         return@run user
                     } else {
@@ -99,11 +100,7 @@ fun Application.installAuthentikt() {
                 }
 
                 if (db.query { user.certificates.empty() }) {
-                    certificateQueue.submit(CertificateQueue.Request(
-                        domains = listOf("*.$userDomain"),
-                        createdAt = Clock.System.now(),
-                        targetUser = user,
-                    ))
+                    userCertificateGenerator.request(user)
                 }
 
                 return@onUserInfo UserInfo.Result.Success(user.toAuthentiktUser())

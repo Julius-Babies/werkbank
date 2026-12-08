@@ -11,9 +11,11 @@ import app.werkbank.app.queue.certificate.CertificateQueue
 import app.werkbank.app.queue.request.RequestPersistenceProcessorJob
 import app.werkbank.app.queue.request.RequestPersistenceQueue
 import app.werkbank.app.certificates.ServerKeyManager
+import app.werkbank.app.certificates.UserCertificateGenerator
 import app.werkbank.app.cli.ImportCliBinaries
 import app.werkbank.app.dns.CloudflareDnsManagerImpl
 import app.werkbank.app.dns.DnsManager
+import app.werkbank.app.dns.DnsRecordGenerator
 import app.werkbank.app.dns.LocalHostsDnsManagerImpl
 import app.werkbank.app.dns.local.SudoManager
 import app.werkbank.app.tunnel.TunnelManager
@@ -126,6 +128,7 @@ fun Application.configureKoin(
                 if (config.cloudflare != null && config.domainSuffix.endsWith(config.cloudflare.domain)) CloudflareDnsManagerImpl()
                 else LocalHostsDnsManagerImpl(get())
             }
+            single { DnsRecordGenerator(get<AppConfig>().domainSuffix, get(), get()) }
             single<CertificateManager> {
                 runBlocking {
                     val config: AppConfig = get()
@@ -136,6 +139,7 @@ fun Application.configureKoin(
                 }
             }
             single { CertificateQueue() }
+            single { UserCertificateGenerator(get<AppConfig>().domainSuffix, get()) }
             single { RequestPersistenceQueue() }
 
             // Background jobs must be bound to BackgroundJob so startBackgroundJobs() picks them up.

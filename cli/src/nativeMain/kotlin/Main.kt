@@ -15,6 +15,7 @@ import app.dependencies.mongodb.MongoDb
 import app.dependencies.rabbitmq.RabbitMq
 import app.hosts.HostsManager
 import app.repository.ProjectRepository
+import app.runtime.RunningProjects
 import app.storage.isDevMode
 import com.github.ajalt.clikt.command.main
 import commands.MainCommand
@@ -71,6 +72,7 @@ fun main(args: Array<String>) {
                     single<DependencyOrchestrator> { DependencyOrchestrator() }
 
                     single<ProjectRepository> { ProjectRepository() }
+                    single<RunningProjects> { RunningProjects() }
                 }
             )
 
