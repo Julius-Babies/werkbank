@@ -23,4 +23,22 @@ class RemoteDomainsTest {
             "wbspace.app",
         ).forEach { assertEquals(it, stripRemoteLabel(it, suffix)) }
     }
+
+    @Test
+    fun `rewrites only host headers, keeping the port`() {
+        val headers = mapOf(
+            "Host" to listOf("shop.alice.remote.wbspace.app:443"),
+            "X-Forwarded-Host" to listOf("shop.alice.remote.wbspace.app"),
+            "Referer" to listOf("https://shop.alice.remote.wbspace.app/"),
+        )
+
+        assertEquals(
+            mapOf(
+                "Host" to listOf("shop.alice.wbspace.app:443"),
+                "X-Forwarded-Host" to listOf("shop.alice.wbspace.app"),
+                "Referer" to listOf("https://shop.alice.remote.wbspace.app/"),
+            ),
+            stripRemoteLabelFromHeaders(headers, suffix),
+        )
+    }
 }

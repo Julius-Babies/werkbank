@@ -17,3 +17,22 @@ fun stripRemoteLabel(host: String, domainSuffix: String): String {
 
     return "${labels[0]}.${labels[1]}$suffix"
 }
+
+private val HOST_HEADERS = setOf("host", "x-forwarded-host")
+
+/**
+ * Applies [stripRemoteLabel] to the host headers (port kept), so a service behind the tunnel sees a
+ * remote request exactly like one to the regular domain and builds its URLs for that domain.
+ */
+fun stripRemoteLabelFromHeaders(
+    headers: Map<String, List<String>>,
+    domainSuffix: String,
+): Map<String, List<String>> = headers.mapValues { (name, values) ->
+    if (name.lowercase() !in HOST_HEADERS) return@mapValues values
+    values.map { value ->
+        val host = value.substringBefore(':')
+        val port = value.substringAfter(':', missingDelimiterValue = "")
+        val stripped = stripRemoteLabel(host, domainSuffix)
+        if (port.isEmpty()) stripped else "$stripped:$port"
+    }
+}
