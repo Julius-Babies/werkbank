@@ -49,6 +49,12 @@ data class ReverseProxyConfiguration(
 
         /** A docker container [hostname] reachable on [port]. */
         data class DockerContainer(val hostname: String, val port: Int) : Target
+
+        /**
+         * A server outside this machine, reached at [url]. The request is sent with the host of
+         * [url] instead of the incoming one.
+         */
+        data class Remote(val url: String) : Target
     }
 
     /** How an incoming host header is matched. */

@@ -56,6 +56,7 @@ class UpCommand: SuspendingCliktCommand("up"), KoinComponent {
 
         try {
             project.start()
+            orchestrator.markRunning(project)
         } catch (e: ProjectServicesNotConfiguredException) {
             println(buildStyledString { red { +"Services ${e.serviceNames.joinToString(", ")} are not configured. Run \"wb setup\" to apply the changes of the Werkbankfile." } })
         } catch (e: PortAlreadyInUseException) {
