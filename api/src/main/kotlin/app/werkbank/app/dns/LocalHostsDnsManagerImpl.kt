@@ -40,6 +40,16 @@ class LocalHostsDnsManagerImpl(
         writeWithSudo(hostsFile.absolutePath, newContent)
     }
 
+    override suspend fun ensureRecords(domains: Collection<String>): List<String> {
+        val hostsFile = File("/etc/hosts")
+        val content = if (hostsFile.exists()) hostsFile.readText() else ""
+        val presentEntries = content.lines().map { it.trim().lowercase() }.toSet()
+
+        val missing = domains.distinctBy { it.lowercase() }.filter { "$HOST_IP ${it.lowercase()}" !in presentEntries }
+        missing.forEach { createRecord(it) }
+        return missing
+    }
+
     override suspend fun createTxtRecord(domain: String, content: String) {
         // TXT records are not supported in /etc/hosts; skipped on local.
     }
