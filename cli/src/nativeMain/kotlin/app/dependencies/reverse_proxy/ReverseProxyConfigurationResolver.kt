@@ -16,6 +16,8 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import org.koin.core.qualifier.named
 import app.werkbank.shared.domains.REMOTE_LABEL
+import app.werkbank.shared.domains.subdomains
+import app.werkbank.shared.domains.withSubdomain
 import util.buildStyledString
 
 /**
@@ -88,10 +90,8 @@ class ReverseProxyConfigurationResolver : KoinComponent {
     private fun resolveProjectGroups(): List<Group> {
         val projects = projectRepository.getAllProjects().associate { it.getWerkbankConfig() to it.getConfig() }
         return projects.flatMap { (state, project) ->
-            val projectBaseDomains = listOfNotNull(
-                "${project.project.id.lowercase()}.$DEFAULT_BASE_DOMAIN",
-                project.project.externalDomain,
-            )
+            val mainDomain = "${project.project.id.lowercase()}.$DEFAULT_BASE_DOMAIN"
+            val projectBaseDomains = listOfNotNull(mainDomain, project.project.externalDomain)
 
             project.http.groupBy { it.targetService }.mapNotNull { (targetServiceName, httpEntries) ->
                 val targetService = project.services.firstOrNull { it.name == targetServiceName }
@@ -119,14 +119,10 @@ class ReverseProxyConfigurationResolver : KoinComponent {
 
                 val descriptions = mutableListOf<String>()
                 val routes = httpEntries.map { httpEntry ->
-                    val werkbankDomains = httpEntry.domains
-                        ?.flatMap {
-                            if (it.isBlank()) projectBaseDomains
-                            else projectBaseDomains.map { baseDomain -> "${it.lowercase()}.${project.project.id.lowercase()}.$baseDomain" }
-                        }
-                        ?.ifEmpty { projectBaseDomains }
-                        .orEmpty()
-                        .distinct()
+                    val subdomains = httpEntry.subdomains(mainDomain)
+                    val werkbankDomains = subdomains.flatMap { subdomain ->
+                        projectBaseDomains.map { baseDomain -> withSubdomain(subdomain, baseDomain) }
+                    }
                     val externalDomains = httpEntry.externalDomains
                         .filterNot { it.isBlank() }
                         .map { it.toHostMatch() }

@@ -19,6 +19,8 @@ import app.hosts.HostsManager
 import app.repository.ProjectRepository
 import app.storage.isDevMode
 import app.storage.storageRoot
+import app.werkbank.shared.domains.subdomains
+import app.werkbank.shared.domains.withSubdomain
 import com.charleskorn.kaml.Yaml
 import es.jvbabi.docker.kt.api.container.Container
 import es.jvbabi.kfile.File
@@ -116,19 +118,9 @@ class TraefikReverseProxy : ReverseProxy, KoinComponent {
         val projects = projectRepository.getAllProjects().map { it.getConfig() }
         return projects.flatMap { project ->
             val projectBaseDomain = "${project.project.id.lowercase()}.$DEFAULT_BASE_DOMAIN"
-            project.http.flatMap { httpEntry ->
-                // domains = [] -> use project base domain
-                // domains = null -> don't use any included domains
-
-                httpEntry.domains
-                    ?.map {
-                        if (it.isBlank()) projectBaseDomain
-                        else "${it.lowercase()}.$projectBaseDomain"
-                    }
-                    ?.ifEmpty { listOf(projectBaseDomain) }
-                    .orEmpty()
-                    .distinct()
-            }
+            project.http
+                .flatMap { it.subdomains(projectBaseDomain) }
+                .map { withSubdomain(it, projectBaseDomain) }
         }.distinct()
     }
 

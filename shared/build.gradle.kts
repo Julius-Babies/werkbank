@@ -17,5 +17,8 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(ktorLibs.client.core)
         }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
     }
 }
