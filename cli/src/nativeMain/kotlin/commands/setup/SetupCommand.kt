@@ -8,6 +8,7 @@ import app.dependencies.docker.PortAlreadyInUseException
 import app.dependencies.keycloak.Keycloak
 import app.repository.ProjectRepository
 import app.werkbank.shared.Werkbankfile
+import app.werkbank.shared.domains.isDnsLabel
 import app.werkbank.shared.setup.SetupResponse
 import com.charleskorn.kaml.Yaml
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
@@ -42,6 +43,12 @@ class SetupCommand : SuspendingCliktCommand("setup"), KoinComponent {
 
         val werkbankFileContent = werkbankfile.readText()
         val werkbankFile = Yaml.default.decodeFromString(Werkbankfile.serializer(), werkbankFileContent)
+
+        if (!isDnsLabel(werkbankFile.project.id)) {
+            println(buildStyledString { red { +"Invalid project id '${werkbankFile.project.id}' in Werkbankfile.yaml" } })
+            println("The id is part of the project's domain: use 1 to 63 letters (a-z), digits or hyphens, without a hyphen at the start or end.")
+            exitProcess(1)
+        }
 
         // Read the raw config: getAllProjects() would drop a moved project before its states could be kept
         mainConfig.getConfig().projects.orEmpty().firstOrNull { it.id == werkbankFile.project.id }?.let { existingProject ->
