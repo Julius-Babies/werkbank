@@ -7,6 +7,7 @@ import app.werkbank.app.queue.certificate.CertificateQueue
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class DnsRecordGeneratorTest {
 
@@ -25,16 +26,17 @@ class DnsRecordGeneratorTest {
     private val generator = DnsRecordGenerator("wbspace.app", dnsManager, certificateGenerator)
 
     @Test
-    fun `creates a record for every certificate domain`() = runTest {
+    fun `creates a record for every certificate domain of user and project`() = runTest {
         generator.createUserRecords("Alice")
+        generator.createProjectRecords("Alice", "Shop")
 
-        assertEquals(certificateGenerator.domainsFor("Alice"), dnsManager.created)
+        assertTrue(dnsManager.created.containsAll(certificateGenerator.domainsFor("Alice", listOf("Shop"))))
     }
 
     @Test
     fun `sync requires exactly what creation creates`() = runTest {
         generator.createUserRecords("Alice")
-        generator.createProjectRecord("Alice", "Shop")
+        generator.createProjectRecords("Alice", "Shop")
         generator.createServiceRecord("Alice", "Shop", "api")
 
         val required = generator.requiredDomains(
@@ -49,6 +51,7 @@ class DnsRecordGeneratorTest {
                 "*.alice.wbspace.app",
                 "*.alice.remote.wbspace.app",
                 "shop.alice.wbspace.app",
+                "*.shop.alice.wbspace.app",
                 "api-shop.alice.wbspace.app",
             ),
             required,
@@ -60,7 +63,12 @@ class DnsRecordGeneratorTest {
         generator.deleteProjectRecords("Alice", "Shop", listOf("api", "web"))
 
         assertEquals(
-            listOf("shop.alice.wbspace.app", "api-shop.alice.wbspace.app", "web-shop.alice.wbspace.app"),
+            listOf(
+                "shop.alice.wbspace.app",
+                "*.shop.alice.wbspace.app",
+                "api-shop.alice.wbspace.app",
+                "web-shop.alice.wbspace.app",
+            ),
             dnsManager.deleted,
         )
     }

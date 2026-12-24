@@ -7,8 +7,7 @@ import app.werkbank.app.certificates.UserCertificateGenerator
  * deletion and [app.werkbank.app.jobs.dns_sync.DnsSyncJob] all go through here, so the records
  * created on the spot and the ones the sync job enforces cannot drift apart.
  *
- * User records are exactly the domains on the user's certificate, so adding a domain to
- * [UserCertificateGenerator] creates its record as well.
+ * The wildcard records come from [UserCertificateGenerator], so they match the user's certificate.
  */
 class DnsRecordGenerator(
     private val domainSuffix: String,
@@ -16,18 +15,27 @@ class DnsRecordGenerator(
     private val userCertificateGenerator: UserCertificateGenerator,
 ) {
 
-    fun userDomains(username: String): List<String> = userCertificateGenerator.domainsFor(username)
+    fun userDomains(username: String): List<String> = userCertificateGenerator.userDomains(username)
 
     fun projectDomain(username: String, projectKey: String): String =
         "${projectKey.lowercase()}.${username.lowercase()}.$domainSuffix"
+
+    /**
+     * The domain of a project and the wildcard below it. The latter needs its own record: the project
+     * record keeps the user's wildcard from applying to anything below the project domain.
+     */
+    fun projectDomains(username: String, projectKey: String): List<String> = listOfNotNull(
+        projectDomain(username, projectKey),
+        userCertificateGenerator.projectWildcard(username, projectKey),
+    )
 
     fun serviceDomain(username: String, projectKey: String, serviceKey: String): String =
         "$serviceKey-${projectKey.lowercase()}.${username.lowercase()}.$domainSuffix"
 
     suspend fun createUserRecords(username: String) = userDomains(username).forEach { dnsManager.createRecord(it) }
 
-    suspend fun createProjectRecord(username: String, projectKey: String) =
-        dnsManager.createRecord(projectDomain(username, projectKey))
+    suspend fun createProjectRecords(username: String, projectKey: String) =
+        projectDomains(username, projectKey).forEach { dnsManager.createRecord(it) }
 
     suspend fun createServiceRecord(username: String, projectKey: String, serviceKey: String) =
         dnsManager.createRecord(serviceDomain(username, projectKey, serviceKey))
@@ -35,9 +43,9 @@ class DnsRecordGenerator(
     suspend fun deleteServiceRecord(username: String, projectKey: String, serviceKey: String) =
         dnsManager.deleteRecord(serviceDomain(username, projectKey, serviceKey))
 
-    /** Deletes the project record and the records of the given [serviceKeys]. */
+    /** Deletes the project records and the records of the given [serviceKeys]. */
     suspend fun deleteProjectRecords(username: String, projectKey: String, serviceKeys: List<String>) {
-        dnsManager.deleteRecord(projectDomain(username, projectKey))
+        projectDomains(username, projectKey).forEach { dnsManager.deleteRecord(it) }
         serviceKeys.forEach { deleteServiceRecord(username, projectKey, it) }
     }
 
@@ -48,7 +56,7 @@ class DnsRecordGenerator(
         services: List<ServiceRef>,
     ): Set<String> = buildSet {
         usernames.forEach { addAll(userDomains(it)) }
-        projects.forEach { add(projectDomain(it.username, it.projectKey)) }
+        projects.forEach { addAll(projectDomains(it.username, it.projectKey)) }
         services.forEach { add(serviceDomain(it.username, it.projectKey, it.serviceKey)) }
     }
 
