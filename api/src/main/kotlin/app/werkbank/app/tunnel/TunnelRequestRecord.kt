@@ -16,6 +16,8 @@ data class TunnelRequestRecord(
     val projectId: String,
     val projectName: String,
     val serviceName: String?,
+    /** Subdomain of the project the request was made to; the tunnel host picks the service by it. */
+    val subdomain: String? = null,
     val requestHeaders: Map<String, List<String>>,
     val responseHeaders: Map<String, List<String>>?,
     val statusCode: Int?,

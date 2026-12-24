@@ -19,6 +19,8 @@ import app.hosts.HostsManager
 import app.repository.ProjectRepository
 import app.storage.isDevMode
 import app.storage.storageRoot
+import app.werkbank.shared.domains.subdomains
+import app.werkbank.shared.domains.withSubdomain
 import com.charleskorn.kaml.Yaml
 import es.jvbabi.docker.kt.api.container.Container
 import es.jvbabi.kfile.File
@@ -116,19 +118,9 @@ class TraefikReverseProxy : ReverseProxy, KoinComponent {
         val projects = projectRepository.getAllProjects().map { it.getConfig() }
         return projects.flatMap { project ->
             val projectBaseDomain = "${project.project.id.lowercase()}.$DEFAULT_BASE_DOMAIN"
-            project.http.flatMap { httpEntry ->
-                // domains = [] -> use project base domain
-                // domains = null -> don't use any included domains
-
-                httpEntry.domains
-                    ?.map {
-                        if (it.isBlank()) projectBaseDomain
-                        else "${it.lowercase()}.$projectBaseDomain"
-                    }
-                    ?.ifEmpty { listOf(projectBaseDomain) }
-                    .orEmpty()
-                    .distinct()
-            }
+            project.http
+                .flatMap { it.subdomains(projectBaseDomain) }
+                .map { withSubdomain(it, projectBaseDomain) }
         }.distinct()
     }
 
@@ -276,8 +268,9 @@ class TraefikReverseProxy : ReverseProxy, KoinComponent {
                 services = mapOf(
                     serviceKey to TraefikHttpConfig.Http.Service(
                         loadBalancer = TraefikHttpConfig.Http.Service.LoadBalancer(
-                            // A remote server is addressed by its own host (and SNI), not the local one.
-                            passHostHeader = group.target !is ReverseProxyConfiguration.Target.Remote,
+                            // A remote server is addressed by its own host, unless it needs the local one. The
+                            // SNI always comes from its url.
+                            passHostHeader = (group.target as? ReverseProxyConfiguration.Target.Remote)?.keepHost ?: true,
                             servers = listOf(TraefikHttpConfig.Http.Service.LoadBalancer.Server(url = group.target.toUrl()))
                         )
                     )

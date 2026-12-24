@@ -1,5 +1,6 @@
 package app.werkbank.plugins.proxy
 
+import app.werkbank.app.domains.ProjectHost
 import app.werkbank.app.domains.stripRemoteLabel
 import app.werkbank.app.domains.stripRemoteLabelFromHeaders
 import app.werkbank.app.queue.request.PersistJob
@@ -68,15 +69,24 @@ val SubdomainHandler = createApplicationPlugin(name = "SubdomainHandler") {
             val domain = host.removeSuffix(".$suffix")
             call.attributes[subdomain] = domain
 
-            val (destination, username) = domain.split(".", limit = 2)
+            call.span.setStringAttribute(SUBDOMAIN, domain)
+
+            val projectHost = ProjectHost.parse(domain)
+            if (projectHost == null) {
+                call.markRequestAsWerkbankHandled()
+                call.span.recordFailure("invalid_domain", "$domain does not address a project")
+                call.respondText("No project is available on this domain", status = HttpStatusCode.NotFound)
+                return@onCall
+            }
+            val username = projectHost.username
+            val destination = domain.substringBeforeLast(".")
             call.attributes[requestedDestination] = destination
 
-            call.span.setStringAttribute(SUBDOMAIN, domain)
             call.span.setStringAttribute(DESTINATION, destination)
             call.span.setStringAttribute(USER_NAME, username)
 
             val resolution = call.traceStep("proxy.resolve") { span ->
-                resolutionCache.resolve(domain, username, destination).also {
+                resolutionCache.resolve(domain, projectHost).also {
                     if (it is ProxyResolution.Success) span.setStringAttribute(PROJECT_NAME, it.project.projectKey)
                 }
             }
@@ -157,6 +167,7 @@ val SubdomainHandler = createApplicationPlugin(name = "SubdomainHandler") {
                     projectId = project.id.value.toHexString(),
                     projectName = project.projectKey,
                     serviceName = service?.serviceKey,
+                    subdomain = projectHost.subdomain,
                     requestHeaders = forwardedHeaders,
                     responseHeaders = null,
                     statusCode = null,
@@ -314,6 +325,7 @@ val SubdomainHandler = createApplicationPlugin(name = "SubdomainHandler") {
                         projectId = project.id.value.toHexString(),
                         projectName = project.projectKey,
                         serviceName = service?.serviceKey,
+                        subdomain = projectHost.subdomain,
                         requestHeaders = forwardedHeaders,
                         responseHeaders = null,
                         statusCode = null,

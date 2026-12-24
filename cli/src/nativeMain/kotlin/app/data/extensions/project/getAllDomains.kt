@@ -1,19 +1,12 @@
 package app.data.extensions.project
 
-import app.config.DEFAULT_BASE_DOMAIN
 import app.data.Project
+import app.werkbank.shared.domains.subdomains
+import app.werkbank.shared.domains.withSubdomain
 
-fun Project.getAllDomains(): List<String> {
-    val mainDomain = "${this.id.lowercase()}.$DEFAULT_BASE_DOMAIN"
-    return (this
-        .getConfig()
-        .http
-        .flatMap { httpEntry ->
-            httpEntry
-                .domains
-                .orEmpty()
-                .filterNot { it.isBlank() }
-                .map { domain -> if (domain.endsWith(".$mainDomain")) domain else "$domain.$mainDomain" }
-        } + mainDomain)
+/** The main domain of the project, followed by the subdomains configured in the Werkbankfile. */
+fun Project.getAllDomains(): List<String> =
+    (listOf(mainDomain) + getConfig().http
+        .flatMap { it.subdomains(mainDomain) }
+        .map { withSubdomain(it, mainDomain) })
         .distinct()
-}

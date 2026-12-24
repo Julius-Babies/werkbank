@@ -52,9 +52,9 @@ data class ReverseProxyConfiguration(
 
         /**
          * A server outside this machine, reached at [url]. The request is sent with the host of
-         * [url] instead of the incoming one.
+         * [url] instead of the incoming one, unless [keepHost] is set.
          */
-        data class Remote(val url: String) : Target
+        data class Remote(val url: String, val keepHost: Boolean = false) : Target
     }
 
     /** How an incoming host header is matched. */

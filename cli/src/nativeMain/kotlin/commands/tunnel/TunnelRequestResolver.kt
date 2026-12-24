@@ -3,6 +3,8 @@ package commands.tunnel
 import app.config.WerkbankConfig
 import app.data.Project
 import app.repository.ProjectRepository
+import app.werkbank.shared.domains.PROJECT_ROOT
+import app.werkbank.shared.domains.servedOn
 import es.jvbabi.docker.kt.docker.DockerClient
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -31,6 +33,7 @@ class TunnelRequestResolver: KoinComponent {
     suspend fun getTarget(
         projectKey: String,
         serviceKey: String?,
+        subdomain: String?,
         path: String,
         isWebsocket: Boolean,
     ): Resolution {
@@ -38,8 +41,12 @@ class TunnelRequestResolver: KoinComponent {
             ?: return Resolution.Failed("Project $projectKey not found in config")
 
         val service = when (serviceKey) {
-            null -> getTargetService(project, path)
-                ?: return Resolution.Failed("No service found for path $path in project ${project.id}")
+            null -> getTargetService(project, subdomain, path)
+                ?: return Resolution.Failed(buildString {
+                    append("No service found for path $path")
+                    if (subdomain != null) append(" on subdomain $subdomain")
+                    append(" in project ${project.id}")
+                })
             else -> project.getWerkbankConfig().services.firstOrNull { service -> service.name == serviceKey }
                 ?: return Resolution.Failed("Service $serviceKey not found in project $projectKey")
         }
@@ -78,8 +85,9 @@ class TunnelRequestResolver: KoinComponent {
 
     private fun getTargetService(
         project: Project,
+        subdomain: String?,
         path: String
-    ): WerkbankConfig.Project.Service? = project.getConfig().http.firstNotNullOfOrNull { rule ->
+    ): WerkbankConfig.Project.Service? = project.getConfig().http.servedOn(subdomain ?: PROJECT_ROOT, project.mainDomain).firstNotNullOfOrNull { rule ->
         if (rule.pathPrefixes.none { path.startsWith(it) }) return@firstNotNullOfOrNull null
         return@firstNotNullOfOrNull project.getWerkbankConfig().services.firstOrNull { it.name == rule.targetService }
     }

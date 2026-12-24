@@ -316,6 +316,7 @@ class TunnelViewModel: KoinComponent {
                                                     val target = when (val resolution = tunnelRequestResolver.getTarget(
                                                         projectKey = msg.project,
                                                         serviceKey = msg.service,
+                                                        subdomain = msg.subdomain,
                                                         path = msg.path,
                                                         isWebsocket = false,
                                                     )) {
@@ -675,6 +676,7 @@ class TunnelViewModel: KoinComponent {
                                                     val target = when (val resolution = tunnelRequestResolver.getTarget(
                                                         projectKey = msg.project,
                                                         serviceKey = msg.service,
+                                                        subdomain = msg.subdomain,
                                                         path = msg.path,
                                                         isWebsocket = true,
                                                     )) {

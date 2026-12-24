@@ -3,6 +3,7 @@ package app.data
 import app.config.DEFAULT_BASE_DOMAIN
 import app.config.MainConfig
 import app.config.WerkbankConfig
+import app.data.extensions.project.getAllDomains
 import app.dependencies.docker.DockerContainer
 import app.dependencies.docker.DockerNetwork
 import app.dependencies.docker.NetworkConfig
@@ -60,15 +61,10 @@ data class Project(
         error("Project with id $id not found in config")
     }
 
-    fun updateHosts() {
-        val domain = "${id.lowercase()}.$DEFAULT_BASE_DOMAIN"
-        val domains = getConfig().http
-            .flatMap { it.domains.orEmpty() }
-            .filterNot { it.isBlank() }
-            .distinct()
-            .map { if (it.endsWith(".$domain")) it else "$it.$domain" }
-        hostsManager.addHosts(listOf(domain) + domains)
-    }
+    /** `<project-id>.[DEFAULT_BASE_DOMAIN]` */
+    val mainDomain get() = "${id.lowercase()}.$DEFAULT_BASE_DOMAIN"
+
+    fun updateHosts() = hostsManager.addHosts(getAllDomains())
 
     val certificateFile get() = getProjectStorage.resolve("certificate.pem")
     val privateKeyFile get() = getProjectStorage.resolve("private.key")
@@ -78,14 +74,7 @@ data class Project(
      * domain (`<project-id>.[DEFAULT_BASE_DOMAIN]`), followed by the domains configured in the
      * Werkbankfile.
      */
-    fun getCertificateDomains(): List<String> {
-        val mainDomain = "${id.lowercase()}.$DEFAULT_BASE_DOMAIN"
-        return listOf(mainDomain) + getConfig().http
-            .flatMap { it.domains.orEmpty() }
-            .filterNot { it.isBlank() }
-            .distinct()
-            .map { if (it.endsWith(".$mainDomain")) it else "$it.$mainDomain" }
-    }
+    fun getCertificateDomains(): List<String> = getAllDomains()
 
     suspend fun updateCertificates() {
         assertTrue(opensslHandler.isOpensslAvailable.await())
