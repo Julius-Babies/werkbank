@@ -100,7 +100,8 @@ fun Application.installAuthentikt() {
                 }
 
                 if (db.query { user.certificates.empty() }) {
-                    userCertificateGenerator.request(user)
+                    val projectKeys = db.query { user.projects.map { it.projectKey } }
+                    userCertificateGenerator.request(user, projectKeys)
                 }
 
                 return@onUserInfo UserInfo.Result.Success(user.toAuthentiktUser())

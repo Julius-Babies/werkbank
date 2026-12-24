@@ -5,9 +5,11 @@ import app.werkbank.app.certificates.certificateDomains
 import app.werkbank.app.jobs.PeriodicJob
 import app.werkbank.database.Certificates
 import app.werkbank.database.DatabaseManager
+import app.werkbank.database.Projects
 import app.werkbank.database.User
 import io.opentelemetry.kotlin.tracing.Span
 import org.jetbrains.exposed.v1.core.greater
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -19,7 +21,7 @@ import kotlin.time.Instant
 
 /**
  * Queues a new certificate for every user whose served certificate is missing, expires within
- * [RENEW_BEFORE_EXPIRY] or lacks a domain [UserCertificateGenerator] requires (e.g. after a domain
+ * [RENEW_BEFORE_EXPIRY] or lacks a domain [UserCertificateGenerator] requires (e.g. after a project
  * was added). The lead time leaves room for a slow ACME order to succeed.
  */
 class CertificateRenewJob : PeriodicJob(
@@ -48,24 +50,30 @@ class CertificateRenewJob : PeriodicJob(
                 .groupBy({ it.first }, { it.second })
                 .mapValues { (_, certificates) -> certificates.maxBy { it.validUntil } }
 
+            val projectKeysByOwner = Projects.select(Projects.owner, Projects.projectKey)
+                .groupBy({ it[Projects.owner].value }, { it[Projects.projectKey] })
+
             User.all().mapNotNull { user ->
+                val projectKeys = projectKeysByOwner[user.id.value].orEmpty()
                 val reason = renewalReason(
                     served = served[user.id.value],
-                    requiredDomains = userCertificateGenerator.domainsFor(user.username),
+                    requiredDomains = userCertificateGenerator.domainsFor(user.username, projectKeys),
                     deadline = deadline,
                 ) ?: return@mapNotNull null
-                user to reason
+                Renewal(user, projectKeys, reason)
             }
         }
 
         span.setLongAttribute("certificate.renewals", renewals.size.toLong())
         if (renewals.isEmpty()) return
 
-        renewals.forEach { (user, reason) ->
+        renewals.forEach { (user, projectKeys, reason) ->
             logger.info("Renewing certificate for {}: {}", user.username, reason)
-            userCertificateGenerator.request(user)
+            userCertificateGenerator.request(user, projectKeys)
         }
     }
+
+    private data class Renewal(val user: User, val projectKeys: List<String>, val reason: RenewalReason)
 
     data class ServedCertificate(val validUntil: Instant, val domains: Set<String>)
 

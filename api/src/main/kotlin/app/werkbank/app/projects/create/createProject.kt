@@ -1,5 +1,6 @@
 package app.werkbank.app.projects.create
 
+import app.werkbank.app.certificates.UserCertificateGenerator
 import app.werkbank.app.dns.DnsRecordGenerator
 import app.werkbank.app.tools.icon_generator.IconGenerator
 import app.werkbank.database.DatabaseManager
@@ -27,6 +28,7 @@ fun Route.createProject() {
 
     val db by inject<DatabaseManager>()
     val dnsRecordGenerator by inject<DnsRecordGenerator>()
+    val userCertificateGenerator by inject<UserCertificateGenerator>()
 
     authenticate(AUTH_USER_JWT) {
         post {
@@ -56,7 +58,15 @@ fun Route.createProject() {
                     }
                 }
 
-                dnsRecordGenerator.createProjectRecord(username, werkbankFile.project.id)
+                // Before the DNS calls, so a failing provider does not delay the certificate.
+                if (userCertificateGenerator.projectWildcard(username, project.projectKey) != null) {
+                    val projectKeys = db.query {
+                        Project.find { Projects.owner eq principal.user.id.value }.map { it.projectKey }
+                    }
+                    userCertificateGenerator.request(principal.user, projectKeys)
+                }
+
+                dnsRecordGenerator.createProjectRecords(username, werkbankFile.project.id)
 
             } else {
                 db.query {
