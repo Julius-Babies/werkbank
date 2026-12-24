@@ -1,5 +1,6 @@
 package app.werkbank.plugins.proxy
 
+import app.werkbank.app.domains.ProjectHost
 import app.werkbank.database.*
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.*
@@ -11,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.uuid.Uuid
 
 /**
- * Outcome of resolving a proxied request's `<destination>.<username>` subdomain to its user, project
+ * Outcome of resolving the [ProjectHost] of a proxied request to its user, project
  * and (optionally) service. Resolved in a single database transaction because this runs on the hot
  * path of every proxied request.
  */
@@ -29,19 +30,16 @@ sealed class ProxyResolution {
     data class Failure(val error: ProjectResolveResult.Failure) : ProxyResolution()
 }
 
-suspend fun resolveProxyTarget(db: DatabaseManager, username: String, destination: String): ProxyResolution {
-    val (serviceKey, projectKey) = if ('-' in destination) destination.split('-', limit = 2).let { Pair(it[0], it[1]) }
-    else null to destination
-
+suspend fun resolveProxyTarget(db: DatabaseManager, host: ProjectHost): ProxyResolution {
     return db.query {
-        val user = User.find { Users.username.lowerCase() eq username.lowercase() }.firstOrNull()
+        val user = User.find { Users.username.lowerCase() eq host.username.lowercase() }.firstOrNull()
             ?: return@query ProxyResolution.UserNotFound
 
         val project = Project.find {
-            (Projects.projectKey.lowerCase() eq projectKey.lowercase()) and (Projects.owner eq user.id)
+            (Projects.projectKey.lowerCase() eq host.projectKey.lowercase()) and (Projects.owner eq user.id)
         }.firstOrNull() ?: return@query ProxyResolution.Failure(ProjectResolveResult.Failure.ProjectNotFound)
 
-        val service = serviceKey?.let { key ->
+        val service = host.serviceKey?.let { key ->
             Service.find { Services.project eq project.id and (Services.serviceKey.lowerCase() eq key.lowercase()) }
                 .firstOrNull() ?: return@query ProxyResolution.Failure(ProjectResolveResult.Failure.ServiceNotFound)
         }
@@ -61,13 +59,13 @@ class ProxyResolutionCache(private val db: DatabaseManager) {
 
     private val entries = ConcurrentHashMap<String, Entry>()
 
-    suspend fun resolve(domain: String, username: String, destination: String): ProxyResolution {
+    suspend fun resolve(domain: String, host: ProjectHost): ProxyResolution {
         val now = System.currentTimeMillis()
         entries[domain]?.let { entry ->
             if (entry.expiresAt > now) return entry.resolution
             entries.remove(domain)
         }
-        val resolution = resolveProxyTarget(db, username, destination)
+        val resolution = resolveProxyTarget(db, host)
         if (entries.size >= MAX_ENTRIES) entries.clear()
         entries[domain] = Entry(now + TTL_MS, resolution)
         return resolution

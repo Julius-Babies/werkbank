@@ -316,6 +316,7 @@ class TunnelInstance(
                 service = record.serviceName,
                 path = record.uri,
                 headers = record.requestHeaders.toHeaderLines(),
+                subdomain = record.subdomain,
             )
         )
 
@@ -422,6 +423,7 @@ class ProxyRequest internal constructor(
                 path = snap.uri,
                 method = snap.method,
                 headers = snap.requestHeaders.toHeaderLines(),
+                subdomain = snap.subdomain,
             )
         )
 

@@ -16,6 +16,8 @@ sealed class ServerMessage {
         @SerialName("path") val path: String,
         @SerialName("method") val method: String,
         @SerialName("headers") val headers: List<String>,
+        /** Subdomain of the project the request was made to, null for the project or a service domain. */
+        @SerialName("subdomain") val subdomain: String? = null,
     ): ServerMessage()
 
     @Serializable
@@ -32,6 +34,8 @@ sealed class ServerMessage {
         @SerialName("service") val service: String?,
         @SerialName("path") val path: String,
         @SerialName("headers") val headers: List<String>,
+        /** Subdomain of the project the request was made to, null for the project or a service domain. */
+        @SerialName("subdomain") val subdomain: String? = null,
     ): ServerMessage()
 
     @Serializable
