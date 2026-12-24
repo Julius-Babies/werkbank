@@ -268,8 +268,9 @@ class TraefikReverseProxy : ReverseProxy, KoinComponent {
                 services = mapOf(
                     serviceKey to TraefikHttpConfig.Http.Service(
                         loadBalancer = TraefikHttpConfig.Http.Service.LoadBalancer(
-                            // A remote server is addressed by its own host (and SNI), not the local one.
-                            passHostHeader = group.target !is ReverseProxyConfiguration.Target.Remote,
+                            // A remote server is addressed by its own host, unless it needs the local one. The
+                            // SNI always comes from its url.
+                            passHostHeader = (group.target as? ReverseProxyConfiguration.Target.Remote)?.keepHost ?: true,
                             servers = listOf(TraefikHttpConfig.Http.Service.LoadBalancer.Server(url = group.target.toUrl()))
                         )
                     )
