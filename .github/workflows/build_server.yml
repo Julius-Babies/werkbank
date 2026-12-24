@@ -50,7 +50,7 @@ jobs:
       - name: Setup JDK
         uses: actions/setup-java@v5
         with:
-          distribution: 'jetbrains'
+          distribution: 'oracle'
           java-version: '26'
           cache: 'gradle'
           cache-dependency-path: |
